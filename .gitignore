@@ -5,3 +5,6 @@ backend/staticfiles/
 .coverage
 htmlcov/
 .pytest_cache/
+
+# Configuración local de Claude Code (lleva tokens)
+.mcp.json
