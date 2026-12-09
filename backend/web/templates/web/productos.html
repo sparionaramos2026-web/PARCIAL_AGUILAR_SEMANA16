@@ -1,0 +1,32 @@
+{% extends "web/base.html" %}
+{% block titulo %}Productos y stock{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Productos y stock</h1>
+    <p class="ayuda">Stock de cada almacén en la presentación más grande. Los productos, presentaciones y mínimos se editan en Administración.</p></div>
+  <div class="acciones">
+    <form method="get" class="filtros sin-margen"><div><label for="q" class="sr">Buscar</label><input id="q" name="q" value="{{ q }}" placeholder="Buscar producto"></div></form>
+    {% if user.is_staff %}<a class="boton" href="{% url 'admin:catalogo_producto_add' %}">Nuevo producto</a>{% endif %}
+  </div>
+</div>
+<section class="panel">
+  <table>
+    <thead><tr><th>Código</th><th>Producto</th><th>Presentaciones</th>{% for a in almacenes %}<th class="num">{{ a.nombre }}</th>{% endfor %}{% if ve_costos %}<th class="num">Costo prom.</th>{% endif %}<th>Proveedor</th><th></th></tr></thead>
+    <tbody>
+    {% for f in pagina %}
+      <tr>
+        <td class="cod">{{ f.p.codigo }}</td><td>{{ f.p.nombre }}<br><small class="cod">{{ f.p.categoria }}{% if f.p.marca %} · {{ f.p.marca }}{% endif %}</small></td>
+        <td>{% for pr in f.p.presentaciones.all %}{{ pr.nombre }} <span class="precio">S/ {{ pr.precio_venta }}</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+        {% for a, s, texto in f.stocks %}
+          <td class="num"{% if s.es_critico %} style="color:var(--rojo);font-weight:600"{% endif %}>{% if s %}{{ s.cantidad|floatformat:"-2" }} <small class="cod">{{ f.p.unidad_base }}</small><br><small class="cod">{{ texto }} · mín {{ s.stock_minimo|floatformat:"-2" }}</small>{% else %}—{% endif %}</td>
+        {% endfor %}
+        {% if ve_costos %}<td class="num">{{ f.p.costo_promedio|floatformat:4 }}</td>{% endif %}
+        <td>{{ f.p.proveedor_preferido|default:"—" }}</td>
+        <td>{% if user.is_staff %}<a href="{% url 'admin:catalogo_producto_change' f.p.id %}">Editar</a>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td class="vacio" colspan="8">No hay productos{% if q %} con “{{ q }}”{% endif %}.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% include "web/_paginacion.html" %}
+</section>
+{% endblock %}

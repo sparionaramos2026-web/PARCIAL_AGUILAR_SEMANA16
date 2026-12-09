@@ -1,0 +1,61 @@
+<article class="recibo" aria-label="{{ c.get_tipo_display }} {{ c.codigo }}, ticket de 80 mm">
+  <header class="ticket-centro">
+    <p class="ticket-marca">{{ e.nombre_comercial }}</p>
+    <p>{{ e.razon_social }}</p>
+    <p>RUC {{ e.ruc }}</p>
+    <p>{{ e.direccion }}</p>
+    {% if e.ubicacion %}<p>{{ e.ubicacion }}</p>{% endif %}
+    {% if e.telefono %}<p>Tel. {{ e.telefono }}</p>{% endif %}
+  </header>
+
+  <div class="ticket-centro ticket-tipo">
+    <p>{% if es_factura %}Factura electrónica{% else %}Boleta de venta electrónica{% endif %}</p>
+    <p class="ticket-numero">{{ c.serie }}-{{ c.numero|stringformat:"08d" }}</p>
+  </div>
+
+  <dl class="ticket-datos">
+    <div><dt>Fecha</dt><dd>{{ v.fecha|date:"d/m/Y" }} {{ v.fecha|time:"H:i" }}</dd></div>
+    <div><dt>{% if es_factura %}Razón soc.{% else %}Cliente{% endif %}</dt><dd>{{ cliente.razon_social }}</dd></div>
+    {% if cliente.tipo_documento != "-" %}
+    <div><dt>{% if cliente.tipo_documento == "6" %}RUC{% elif cliente.tipo_documento == "1" %}DNI{% else %}Doc.{% endif %}</dt><dd>{{ cliente.numero_documento }}</dd></div>
+    {% endif %}
+    {% if cliente.direccion %}<div><dt>Dirección</dt><dd>{{ cliente.direccion }}</dd></div>{% endif %}
+    <div><dt>Pago</dt><dd>Contado · Soles</dd></div>
+  </dl>
+
+  <table class="ticket-items">
+    <thead><tr><th>Descripción</th><th class="num">Importe</th></tr></thead>
+    {% for d in detalles %}
+    <tbody>
+      <tr><td colspan="2">{{ d.descripcion }}</td></tr>
+      <tr class="ticket-calculo"><td>{{ d.cantidad|floatformat:"-2" }} {{ d.unidad|lower }} × {{ d.precio_unitario|floatformat:2 }}</td><td class="num">{{ d.total|floatformat:2 }}</td></tr>
+    </tbody>
+    {% endfor %}
+  </table>
+
+  <table class="ticket-totales">
+    <tr><th>Op. gravada</th><td>{{ v.op_gravada|floatformat:2 }}</td></tr>
+    <tr><th>IGV 18 %</th><td>{{ v.igv|floatformat:2 }}</td></tr>
+    <tr class="total"><th>Total S/</th><td>{{ v.total|floatformat:2 }}</td></tr>
+  </table>
+  <p class="ticket-letras">{{ c.monto_letras }}</p>
+
+  <div class="ticket-centro ticket-pie">
+    {% if qr %}<div class="qr">{{ qr }}</div>{% endif %}
+    {% if c.hash %}<p class="ticket-hash">Hash {{ c.hash }}</p>{% endif %}
+    <p>Representación impresa de la {% if es_factura %}factura electrónica{% else %}boleta de venta electrónica{% endif %}.
+      {% if c.enlace %}Consúltela en {{ c.enlace }}{% else %}Verifíquela en www.sunat.gob.pe{% endif %}</p>
+    {% if c.sunat_observaciones %}<p class="recibo-obs">Observación: {{ c.sunat_observaciones }}</p>{% endif %}
+    <p>Atendió {{ v.usuario|default:"caja" }} · {{ v.almacen.nombre }}</p>
+    <p class="ticket-gracias">Gracias por su compra</p>
+  </div>
+</article>
+<script>
+  // La térmica corta donde termina el papel: medimos el ticket y fijamos el alto de la página al imprimir.
+  addEventListener("beforeprint", () => {
+    const t = document.querySelector(".recibo"), mm = t.scrollHeight * 25.4 / 96 + 8;
+    let s = document.getElementById("pagina-ticket");
+    if (!s) { s = document.createElement("style"); s.id = "pagina-ticket"; document.head.append(s); }
+    s.textContent = `@page ticket { size: 80mm ${Math.ceil(mm)}mm; margin: 4mm; }`;
+  });
+</script>

@@ -1,0 +1,35 @@
+{% extends "web/base.html" %}
+{% block titulo %}Alertas de stock{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div>
+  <h1>Alertas de stock</h1>
+  <p class="ayuda">Se crean cuando una venta deja un producto en su mínimo o debajo. El pedido sugerido completa el stock máximo.</p>
+</div></div>
+<section class="panel">
+  <table>
+    <thead><tr><th>Fecha</th><th>Producto</th><th>Almacén</th><th class="num">Al alertar</th><th class="num">Stock hoy</th><th class="num">Mín. / Máx.</th><th class="num">Pedido sugerido</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr class="{% if f.a.estado == 'PENDIENTE' %}critico{% endif %}">
+        <td>{{ f.a.fecha|date:"d/m H:i" }}</td><td>{{ f.a.producto.nombre }}</td><td>{{ f.a.almacen.nombre }}</td>
+        <td class="num">{{ f.a.stock_al_alertar|floatformat:"-2" }}</td><td class="num precio">{{ f.stock.cantidad|floatformat:"-2" }}</td>
+        <td class="num">{{ f.stock.stock_minimo|floatformat:"-2" }} / {{ f.stock.stock_maximo|floatformat:"-2" }}</td>
+        <td class="num">{{ f.sugerida|floatformat:"-2" }} × {{ f.presentacion.nombre }}</td>
+        <td><span class="estado {{ f.a.estado }}">{{ f.a.get_estado_display }}</span></td>
+        <td>{% if f.a.estado == "PENDIENTE" %}
+          <form method="post" action="{% url 'generar_oc' f.a.id %}">{% csrf_token %}<button class="boton aviso chico">Generar orden de compra</button></form>
+        {% elif f.a.orden_compra %}<a href="{% url 'compra' f.a.orden_compra_id %}">{{ f.a.orden_compra.codigo }}</a>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td class="vacio" colspan="9">No hay alertas abiertas. Aparecerán aquí cuando una venta deje un producto en su mínimo.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% if atendidas %}
+<section class="panel" style="margin-top:20px">
+  <h2>Atendidas recientemente</h2>
+  <table><tbody>
+  {% for a in atendidas %}<tr><td>{{ a.fecha|date:"d/m H:i" }}</td><td>{{ a.producto.nombre }}</td><td>{{ a.almacen.nombre }}</td><td>{% if a.orden_compra %}<a href="{% url 'compra' a.orden_compra_id %}">{{ a.orden_compra.codigo }}</a>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,24 @@
+{% if pagina.paginator.count %}
+<nav class="paginacion" aria-label="Páginas">
+  <p class="paginacion-resumen">
+    Mostrando <strong>{{ pagina.start_index }}–{{ pagina.end_index }}</strong> de <strong>{{ pagina.paginator.count }}</strong> {{ nombre_items }}
+  </p>
+  {% if pagina.paginator.num_pages > 1 %}
+  <div class="paginacion-controles">
+    {% if pagina.has_previous %}
+      <a class="boton secundario chico" href="?{% if query %}{{ query }}&{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>
+    {% else %}<span class="boton secundario chico" aria-disabled="true">Anterior</span>{% endif %}
+    <ol>
+      {% for n in rango %}
+        {% if n == pagina.paginator.ELLIPSIS %}<li class="puntos" aria-hidden="true">…</li>
+        {% elif n == pagina.number %}<li><span aria-current="page">{{ n }}</span></li>
+        {% else %}<li><a href="?{% if query %}{{ query }}&{% endif %}pagina={{ n }}" aria-label="Página {{ n }}">{{ n }}</a></li>{% endif %}
+      {% endfor %}
+    </ol>
+    {% if pagina.has_next %}
+      <a class="boton secundario chico" href="?{% if query %}{{ query }}&{% endif %}pagina={{ pagina.next_page_number }}">Siguiente</a>
+    {% else %}<span class="boton secundario chico" aria-disabled="true">Siguiente</span>{% endif %}
+  </div>
+  {% endif %}
+</nav>
+{% endif %}

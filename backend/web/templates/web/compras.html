@@ -1,0 +1,24 @@
+{% extends "web/base.html" %}
+{% block titulo %}Órdenes de compra{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <h1>Órdenes de compra</h1>
+  <form class="filtros" method="get" style="margin:0">
+    <div><label for="estado">Estado</label><select id="estado" name="estado" onchange="this.form.submit()">
+      <option value="">Todos</option>{% for v, t in estados %}<option value="{{ v }}"{% if v == estado %} selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select></div>
+  </form>
+</div>
+<section class="panel">
+  <table>
+    <thead><tr><th>Código</th><th>Fecha</th><th>Proveedor</th><th>Entregar en</th><th class="num">Total S/</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for o in pagina %}
+      <tr><td><a href="{% url 'compra' o.id %}">{{ o.codigo }}</a></td><td>{{ o.fecha|date:"d/m/Y" }}</td><td>{{ o.proveedor }}</td>
+          <td>{{ o.almacen }}</td><td class="num precio">{{ o.total|floatformat:2 }}</td><td><span class="estado {{ o.estado }}">{{ o.get_estado_display }}</span></td></tr>
+    {% empty %}<tr><td class="vacio" colspan="6">No hay órdenes. Genere una desde una alerta de stock.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% include "web/_paginacion.html" %}
+</section>
+{% endblock %}

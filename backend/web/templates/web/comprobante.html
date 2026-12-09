@@ -1,0 +1,104 @@
+{% extends "web/base.html" %}
+{% block titulo %}{{ c.codigo }}{% endblock %}
+{% block contenido %}
+<div class="cabecera no-imprimir">
+  <div>
+    <h1>{{ c.get_tipo_display }} {{ c.codigo }}</h1>
+    <p class="ayuda">
+      <span class="estado {{ c.estado }}">{{ c.get_estado_display }}</span>
+      {% if c.sunat_descripcion %} {{ c.sunat_descripcion }}{% endif %}
+    </p>
+    {% if c.sunat_observaciones %}<p class="observacion">Observación: {{ c.sunat_observaciones }}</p>{% endif %}
+  </div>
+  <div class="acciones">
+    <a class="boton secundario" href="{% url 'comprobantes' %}">Volver</a>
+    {% if c.enlace %}<a class="boton secundario" href="{{ c.enlace }}" target="_blank" rel="noopener">Ver en {{ c.get_proveedor_display }}</a>{% endif %}
+    {% if c.enlace_pdf %}<a class="boton secundario" href="{{ c.enlace_pdf }}" target="_blank" rel="noopener">PDF del proveedor</a>{% endif %}
+    <button class="boton" type="button" onclick="window.print()">Imprimir {% if formato == "a4" %}A4{% else %}ticket{% endif %}</button>
+  </div>
+</div>
+
+<nav class="formato no-imprimir" aria-label="Formato de impresión">
+  <a href="?formato=ticket"{% if formato == "ticket" %} aria-current="page"{% endif %}>Ticket 80 mm</a>
+  <a href="?formato=a4"{% if formato == "a4" %} aria-current="page"{% endif %}>Hoja A4</a>
+</nav>
+
+{% if formato == "ticket" %}
+{% include "web/_ticket.html" %}
+{% else %}
+
+<article class="hoja" aria-label="{{ c.get_tipo_display }} {{ c.codigo }}">
+  <header class="hoja-cabecera">
+    <div class="emisor">
+      <p class="emisor-nombre">{{ e.nombre_comercial }}</p>
+      <p class="emisor-razon">{{ e.razon_social }}</p>
+      <p>{{ e.direccion }}</p>
+      {% if e.ubicacion %}<p>{{ e.ubicacion }}</p>{% endif %}
+      {% if e.telefono or e.email %}<p>{% if e.telefono %}Tel. {{ e.telefono }}{% endif %}{% if e.telefono and e.email %} · {% endif %}{{ e.email }}</p>{% endif %}
+    </div>
+    <div class="recuadro">
+      <p>RUC {{ e.ruc }}</p>
+      <p class="recuadro-tipo">{% if es_factura %}Factura electrónica{% else %}Boleta de venta electrónica{% endif %}</p>
+      <p class="recuadro-numero">{{ c.serie }}-{{ c.numero|stringformat:"08d" }}</p>
+    </div>
+  </header>
+
+  <dl class="hoja-datos">
+    <div><dt>Fecha de emisión</dt><dd>{{ v.fecha|date:"d/m/Y" }} {{ v.fecha|time:"H:i" }}</dd></div>
+    <div><dt>Fecha de vencimiento</dt><dd>{{ v.fecha|date:"d/m/Y" }}</dd></div>
+    <div class="ancho"><dt>{% if es_factura %}Razón social{% else %}Señor(es){% endif %}</dt><dd>{{ cliente.razon_social }}</dd></div>
+    <div><dt>{% if cliente.tipo_documento == "6" %}RUC{% elif cliente.tipo_documento == "1" %}DNI{% else %}Documento{% endif %}</dt>
+      <dd>{% if cliente.tipo_documento == "-" %}—{% else %}{{ cliente.numero_documento }}{% endif %}</dd></div>
+    <div><dt>Moneda</dt><dd>Soles (PEN)</dd></div>
+    <div class="ancho"><dt>Dirección</dt><dd>{{ cliente.direccion|default:"—" }}</dd></div>
+    <div><dt>Forma de pago</dt><dd>Contado</dd></div>
+    <div><dt>Almacén / vendedor</dt><dd>{{ v.almacen.nombre }} · {{ v.usuario|default:"—" }}</dd></div>
+  </dl>
+
+  <table class="hoja-items">
+    <thead>
+      <tr><th class="num">Cant.</th><th>Unidad</th><th>Código</th><th>Descripción</th>
+        <th class="num">Valor unit.</th><th class="num">Precio unit.</th><th class="num">Importe</th></tr>
+    </thead>
+    <tbody>
+      {% for d in detalles %}
+      <tr>
+        <td class="num">{{ d.cantidad|floatformat:"-2" }}</td><td>{{ d.unidad }}</td><td>{{ d.producto.codigo }}</td>
+        <td>{{ d.descripcion }}</td><td class="num">{{ d.valor_unitario|floatformat:4 }}</td>
+        <td class="num">{{ d.precio_unitario|floatformat:2 }}</td><td class="num">{{ d.total|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="hoja-pie">
+    <div class="hoja-letras">
+      <p><strong>{{ c.monto_letras }}</strong></p>
+      <div class="hoja-qr">
+        {% if qr %}<div class="qr">{{ qr }}</div>{% endif %}
+        <div>
+          {% if c.hash %}<p><span class="cod">Código hash</span><br><span class="hash">{{ c.hash }}</span></p>{% endif %}
+          <p class="cod">Observación: Venta POS · {{ v.almacen.nombre }}</p>
+          {% if c.sunat_observaciones %}<p class="hoja-obs">Observación SUNAT: {{ c.sunat_observaciones }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+    <table class="hoja-totales">
+      <tr><th>Op. gravada</th><td>S/ {{ v.op_gravada|floatformat:2 }}</td></tr>
+      <tr><th>Op. exonerada</th><td>S/ 0.00</td></tr>
+      <tr><th>Op. inafecta</th><td>S/ 0.00</td></tr>
+      <tr><th>Op. gratuita</th><td>S/ 0.00</td></tr>
+      <tr><th>Descuentos</th><td>S/ 0.00</td></tr>
+      <tr><th>IGV 18 %</th><td>S/ {{ v.igv|floatformat:2 }}</td></tr>
+      <tr class="total"><th>Importe total</th><td>S/ {{ v.total|floatformat:2 }}</td></tr>
+    </table>
+  </div>
+
+  <footer class="hoja-legal">
+    Representación impresa de la {% if es_factura %}factura electrónica{% else %}boleta de venta electrónica{% endif %}.
+    {% if c.enlace %}Puede consultarla en {{ c.enlace }}{% else %}Puede verificarla en www.sunat.gob.pe{% endif %}
+  </footer>
+</article>
+{% endif %}
+{% if imprimir %}<script>addEventListener("load", () => setTimeout(() => window.print(), 300));</script>{% endif %}
+{% endblock %}

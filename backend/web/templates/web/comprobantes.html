@@ -1,0 +1,135 @@
+{% extends "web/base.html" %}
+{% block titulo %}Comprobantes{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div><h1>Comprobantes electrónicos</h1>
+    <p class="ayuda">Los pendientes se reenvían solos cada 5 minutos. Abra uno para ver su respuesta de SUNAT y consultarlo</p></div>
+  <form class="filtros" method="get" style="margin:0">
+    <div><label for="estado">Estado</label><select id="estado" name="estado" onchange="this.form.submit()">
+      <option value="">Todos</option>{% for v, t in estados %}<option value="{{ v }}"{% if v == estado %} selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select></div>
+  </form>
+</div>
+<section class="panel">
+  <table class="lista-comprobantes">
+    <thead><tr><th>Comprobante</th><th>Fecha</th><th>Cliente</th><th class="num">Total S/</th><th>Estado SUNAT</th><th><span class="oculto">Detalle</span></th></tr></thead>
+    <tbody>
+    {% for c in pagina %}
+      <tr id="fila-{{ c.id }}">
+        <td><strong>{{ c.codigo }}</strong><br><small class="cod">{{ c.get_tipo_display }}</small></td>
+        <td>{{ c.fecha|date:"d/m/y H:i" }}</td><td>{{ c.venta.cliente.razon_social }}</td><td class="num precio">{{ c.venta.total|floatformat:2 }}</td>
+        <td><span class="estado {{ c.estado }}">{{ c.get_estado_display }}</span>{% if c.sunat_observaciones %} <small class="observacion">Con observaciones</small>{% endif %}</td>
+        <td class="num"><button type="button" class="boton secundario chico" data-ver="{{ c.id }}" aria-haspopup="dialog">Ver</button></td>
+      </tr>
+    {% empty %}<tr><td class="vacio" colspan="6">Aún no hay comprobantes. Se crean al cobrar en el punto de venta.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% include "web/_paginacion.html" %}
+</section>
+
+{% for c in pagina %}
+<template id="det-{{ c.id }}">
+  <header class="cajon-cabecera">
+    <div>
+      <p class="cod">{{ c.get_tipo_display }} · {{ c.get_proveedor_display }}</p>
+      <h2 class="cajon-codigo">{{ c.codigo }}</h2>
+      <span class="estado {{ c.estado }}">{{ c.get_estado_display }}</span>
+    </div>
+    <button type="button" class="cajon-cerrar" data-cerrar aria-label="Cerrar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+
+  <div class="cajon-cuerpo">
+    <section>
+      <h3>Respuesta de SUNAT</h3>
+      <p>{{ c.sunat_descripcion|default:"Todavía sin respuesta." }}</p>
+      {% if c.sunat_observaciones %}<p class="observacion">Observación: {{ c.sunat_observaciones }}</p>{% endif %}
+      <dl class="cajon-datos">
+        <div><dt>Código</dt><dd>{{ c.sunat_codigo|default:"—" }}</dd></div>
+        <div><dt>Envíos</dt><dd>{{ c.intentos }}</dd></div>
+      </dl>
+    </section>
+
+    <section>
+      <h3>Venta</h3>
+      <dl class="cajon-datos">
+        <div><dt>Fecha</dt><dd>{{ c.venta.fecha|date:"d/m/Y H:i" }}</dd></div>
+        <div><dt>Cliente</dt><dd>{{ c.venta.cliente.razon_social }}</dd></div>
+        {% if c.venta.cliente.tipo_documento != "-" %}<div><dt>{% if c.venta.cliente.tipo_documento == "6" %}RUC{% else %}DNI{% endif %}</dt><dd>{{ c.venta.cliente.numero_documento }}</dd></div>{% endif %}
+        <div><dt>Almacén</dt><dd>{{ c.venta.almacen.nombre }}</dd></div>
+        <div><dt>Vendedor</dt><dd>{{ c.venta.usuario|default:"—" }}</dd></div>
+      </dl>
+      <table class="cajon-importes">
+        <tr><th>Op. gravada</th><td>{{ c.venta.op_gravada|floatformat:2 }}</td></tr>
+        <tr><th>IGV 18 %</th><td>{{ c.venta.igv|floatformat:2 }}</td></tr>
+        <tr class="total"><th>Total S/</th><td>{{ c.venta.total|floatformat:2 }}</td></tr>
+      </table>
+      <p class="cod">{{ c.monto_letras }}</p>
+    </section>
+
+    {% if c.hash %}<section><h3>Código hash</h3><p class="hash">{{ c.hash }}</p></section>{% endif %}
+
+    <section>
+      <h3>Archivos</h3>
+      <ul class="cajon-enlaces">
+        <li><a href="{% url 'comprobante' c.id %}" target="_blank">Ticket 80 mm</a></li>
+        <li><a href="{% url 'comprobante' c.id %}?formato=a4" target="_blank">Hoja A4</a></li>
+        {% if c.enlace %}<li><a href="{{ c.enlace }}" target="_blank" rel="noopener">Ver en {{ c.get_proveedor_display }}</a></li>{% endif %}
+        {% if c.enlace_pdf %}<li><a href="{{ c.enlace_pdf }}" target="_blank" rel="noopener">PDF</a></li>{% endif %}
+        {% if c.enlace_xml %}<li><a href="{{ c.enlace_xml }}" target="_blank" rel="noopener">XML</a></li>{% endif %}
+        {% if c.enlace_cdr %}<li><a href="{{ c.enlace_cdr }}" target="_blank" rel="noopener">CDR</a></li>{% endif %}
+      </ul>
+    </section>
+  </div>
+
+  {% if es_admin %}
+  <footer class="cajon-pie">
+    {% if c.estado == "PENDIENTE_ENVIO" or c.estado == "ENVIADO" %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ c.id }}"><button class="boton" name="accion" value="reenviar">Reenviar a SUNAT</button></form>
+    {% endif %}
+    {% if c.estado != "PENDIENTE_ENVIO" and c.estado != "ANULADO" %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ c.id }}"><button class="boton{% if c.estado == 'ENVIADO' %} secundario{% endif %}" name="accion" value="consultar">Consultar en SUNAT</button></form>
+    {% endif %}
+    {% if c.estado != "ANULADO" and c.estado != "RECHAZADO" %}
+      <form method="post" class="cajon-anular" onsubmit="this.motivo.value = prompt('Motivo de la anulación', 'ERROR EN EL PRECIO') || ''; return !!this.motivo.value">{% csrf_token %}
+        <input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="motivo"><button class="boton peligro" name="accion" value="anular">Anular</button></form>
+    {% endif %}
+  </footer>
+  {% endif %}
+</template>
+{% endfor %}
+
+<dialog id="cajon" class="cajon" aria-label="Detalle del comprobante"></dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Panel lateral derecho con el detalle; #ver-<id> en la URL lo reabre tras consultar.
+(() => {
+  const cajon = document.getElementById("cajon");
+  let origen = null;
+  function abrir(id, boton) {
+    const t = document.getElementById("det-" + id);
+    if (!t) return;
+    cajon.replaceChildren(t.content.cloneNode(true));
+    origen = boton || document.querySelector(`[data-ver="${id}"]`);
+    document.querySelectorAll("tr.activa").forEach((f) => f.classList.remove("activa"));
+    document.getElementById("fila-" + id)?.classList.add("activa");
+    history.replaceState(null, "", "#ver-" + id);
+    cajon.showModal();
+  }
+  document.querySelectorAll("[data-ver]").forEach((b) => b.addEventListener("click", () => abrir(b.dataset.ver, b)));
+  cajon.addEventListener("click", (e) => {
+    if (e.target === cajon || e.target.closest("[data-cerrar]")) cajon.close();
+  });
+  cajon.addEventListener("close", () => {
+    history.replaceState(null, "", location.pathname + location.search);
+    document.querySelectorAll("tr.activa").forEach((f) => f.classList.remove("activa"));
+    origen?.focus();
+  });
+  const m = location.hash.match(/^#ver-(\d+)$/);
+  if (m) abrir(m[1]);
+})();
+</script>
+{% endblock %}

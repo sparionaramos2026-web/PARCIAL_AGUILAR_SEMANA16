@@ -1,0 +1,41 @@
+{% extends "web/base.html" %}
+{% block titulo %}{{ o.codigo }}{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Orden {{ o.codigo }} <span class="estado {{ o.estado }}">{{ o.get_estado_display }}</span></h1>
+    <p class="ayuda">{{ o.proveedor.razon_social }} · RUC {{ o.proveedor.ruc }} · entregar en {{ o.almacen.nombre }} · {{ o.fecha|date:"d/m/Y H:i" }}</p>
+  </div>
+  <div class="acciones">
+    <a class="boton secundario" href="{% url 'compra_pdf' o.id %}" target="_blank">Descargar PDF</a>
+    {% if o.estado == "BORRADOR" and puede_enviar %}
+      <form method="post">{% csrf_token %}<button class="boton" name="accion" value="enviar">Enviar al proveedor</button></form>
+    {% endif %}
+    {% if o.estado == "BORRADOR" or o.estado == "ENVIADA" %}
+      <form method="post">{% csrf_token %}<button class="boton{% if o.estado == 'BORRADOR' %} secundario{% endif %}" name="accion" value="recibir">Recibir mercadería</button></form>
+      <form method="post" onsubmit="return confirm('¿Anular {{ o.codigo }}?')">{% csrf_token %}<button class="boton peligro" name="accion" value="anular">Anular</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" class="panel">
+  {% csrf_token %}
+  <table>
+    <thead><tr><th>Código</th><th>Producto</th><th>Presentación</th><th class="num">Cantidad</th><th class="num">Unidades base</th><th class="num">Costo unit.</th><th class="num">Subtotal</th></tr></thead>
+    <tbody>
+    {% for d in detalles %}
+      <tr><td class="cod">{{ d.producto.codigo }}</td><td>{{ d.producto.nombre }}</td><td>{{ d.presentacion.nombre }}</td>
+        <td class="num">{% if o.estado == "BORRADOR" %}<input name="cantidad_{{ d.id }}" type="number" min="0" step="1" value="{{ d.cantidad|floatformat:'-2' }}" style="width:96px;text-align:right" aria-label="Cantidad de {{ d.producto.nombre }}">{% else %}{{ d.cantidad|floatformat:"-2" }}{% endif %}</td>
+        <td class="num">{{ d.cantidad_base|floatformat:"-2" }} {{ d.producto.unidad_base }}</td>
+        <td class="num">{{ d.costo_unitario|floatformat:2 }}</td><td class="num precio">{{ d.subtotal|floatformat:2 }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr><td colspan="6" class="num">Subtotal</td><td class="num">{{ o.subtotal|floatformat:2 }}</td></tr>
+      <tr><td colspan="6" class="num">IGV 18 %</td><td class="num">{{ o.igv|floatformat:2 }}</td></tr>
+      <tr><td colspan="6" class="num"><strong>Total S/</strong></td><td class="num precio">{{ o.total|floatformat:2 }}</td></tr>
+    </tfoot>
+  </table>
+  {% if o.estado == "BORRADOR" %}<p class="acciones" style="margin-top:16px"><button class="boton secundario" name="accion" value="cantidades">Guardar cantidades</button><span class="ayuda">Una cantidad en 0 quita la línea.</span></p>{% endif %}
+</form>
+{% endblock %}

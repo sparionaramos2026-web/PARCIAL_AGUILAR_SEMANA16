@@ -1,0 +1,41 @@
+{% extends "web/base.html" %}
+{% block titulo %}Configuración{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div>
+  <h1>Configuración</h1>
+  <p class="ayuda">Datos del emisor que salen en cada comprobante, series de boletas y facturas y proveedor de facturación.</p>
+</div></div>
+
+<form method="post" class="config">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<ul class="mensajes"><li class="error">{{ form.non_field_errors|join:" " }}</li></ul>{% endif %}
+
+  <section class="panel">
+    <h2>Empresa</h2>
+    <div class="campos">
+      {% for campo in form %}{% if campo.name in "nombre_comercial razon_social ruc direccion distrito provincia departamento telefono email" %}
+        <div class="campo{% if campo.name == 'razon_social' or campo.name == 'direccion' %} ancho{% endif %}">
+          {{ campo.label_tag }} {{ campo }}
+          {% for err in campo.errors %}<p class="error-campo">{{ err }}</p>{% endfor %}
+        </div>
+      {% endif %}{% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Series y correlativos</h2>
+    <p class="ayuda">Las series deben estar habilitadas en la cuenta del proveedor. El siguiente comprobante usará el último número + 1.</p>
+    <div class="campos">
+      {% with f=form %}
+        <div class="campo">{{ f.serie_boleta.label_tag }} {{ f.serie_boleta }}<p class="ayuda">{{ f.serie_boleta.help_text }}</p>{% for err in f.serie_boleta.errors %}<p class="error-campo">{{ err }}</p>{% endfor %}</div>
+        <div class="campo">{{ f.ultimo_boleta.label_tag }} {{ f.ultimo_boleta }}{% for err in f.ultimo_boleta.errors %}<p class="error-campo">{{ err }}</p>{% endfor %}</div>
+        <div class="campo">{{ f.serie_factura.label_tag }} {{ f.serie_factura }}<p class="ayuda">{{ f.serie_factura.help_text }}</p>{% for err in f.serie_factura.errors %}<p class="error-campo">{{ err }}</p>{% endfor %}</div>
+        <div class="campo">{{ f.ultimo_factura.label_tag }} {{ f.ultimo_factura }}{% for err in f.ultimo_factura.errors %}<p class="error-campo">{{ err }}</p>{% endfor %}</div>
+        <div class="campo">{{ f.proveedor.label_tag }} {{ f.proveedor }}</div>
+      {% endwith %}
+    </div>
+  </section>
+
+  <p><button class="boton">Guardar configuración</button></p>
+</form>
+{% endblock %}

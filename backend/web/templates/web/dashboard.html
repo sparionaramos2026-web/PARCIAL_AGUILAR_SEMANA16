@@ -1,0 +1,246 @@
+{% extends "web/base.html" %}
+{% load humanize %}
+{% block titulo %}Dashboard{% endblock %}
+{% block contenido %}
+<div class="cabecera dash-cabecera">
+  <div>
+    <h1>Rentabilidad</h1>
+    <p class="ayuda">Del {{ r.desde|date:"d/m/Y" }} al {{ r.hasta|date:"d/m/Y" }}, comparado con los {{ grafico.barras|length }} días anteriores</p>
+  </div>
+  <div class="pestanas" role="tablist" aria-label="Vista del dashboard">
+    <button type="button" role="tab" id="tab-graficos" aria-controls="vista-graficos" aria-selected="true">Gráficos</button>
+    <button type="button" role="tab" id="tab-tablas" aria-controls="vista-tablas" aria-selected="false" tabindex="-1">Tablas</button>
+  </div>
+</div>
+
+<form class="filtros dash-filtros" method="get" id="filtros">
+  <div><label for="desde">Desde</label><input type="date" id="desde" name="desde" value="{{ r.desde|date:'Y-m-d' }}"></div>
+  <div><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta" value="{{ r.hasta|date:'Y-m-d' }}"></div>
+  <div><label for="alm">Almacén</label>
+    <select id="alm" name="almacen"><option value="">Todos</option>
+      {% for a in almacenes %}<option value="{{ a.id }}"{% if almacen_sel == a.id|stringformat:"s" %} selected{% endif %}>{{ a.nombre }}</option>{% endfor %}
+    </select></div>
+  <button class="boton secundario">Aplicar</button>
+</form>
+
+<div class="kpis">
+  {% for etiqueta, valor, cambio, alerta in kpis %}
+  <div class="kpi{% if alerta %} alerta{% endif %}">
+    <span>{{ etiqueta }}</span>
+    <strong>{{ valor }}</strong>
+    {% if cambio is not None %}
+      <small class="cambio {% if cambio >= 0 %}sube{% else %}baja{% endif %}">{% if cambio >= 0 %}+{% endif %}{{ cambio }} % vs periodo anterior</small>
+    {% elif alerta %}<small class="cambio baja"><a href="#tablas" data-ir="tab-tablas">Generar órdenes en Tablas</a></small>
+    {% elif forloop.last %}<small class="cambio">Todo el stock está sobre su mínimo</small>
+    {% else %}<small class="cambio">Sin periodo anterior para comparar</small>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{# ---------------- Gráficos ---------------- #}
+<div id="vista-graficos" role="tabpanel" aria-labelledby="tab-graficos" class="vista">
+  <div class="fila-dash a-2-1">
+    <section class="panel">
+      <div class="grafico-cabecera">
+        <div>
+          <h2>Ventas por día</h2>
+          <p class="ayuda">Promedio S/ {{ grafico.promedio|floatformat:2|intcomma }} por día{% if grafico.mejor and grafico.mejor.total %} · mejor día {{ grafico.mejor.dia|date:"d/m" }} con S/ {{ grafico.mejor.total|floatformat:2|intcomma }}{% endif %}</p>
+        </div>
+        <ul class="leyenda">
+          <li><i class="muestra venta"></i>Venta con IGV</li>
+          <li><i class="muestra margen"></i>Margen bruto</li>
+        </ul>
+      </div>
+      <div class="grafico" role="img" aria-label="Ventas diarias del periodo, total S/ {{ grafico.total|floatformat:2 }}">
+        <div class="grafico-lineas">
+          {% for l in grafico.lineas %}<div class="linea" style="bottom:{{ l.pos }}%"><span>{{ l.valor|intcomma }}</span></div>{% endfor %}
+        </div>
+        <div class="grafico-barras">
+          {% for b in grafico.barras %}
+          <div class="columna{% if b.mejor %} mejor{% endif %}" title="{{ b.dia|date:'l d/m' }} · venta S/ {{ b.total|floatformat:2 }} · margen S/ {{ b.margen|floatformat:2 }}">
+            <div class="barra-dia" style="height:{{ b.alto }}%"><div class="barra-margen" style="height:{{ b.alto_margen }}%"></div></div>
+            <span class="fecha">{{ b.etiqueta }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Stock frente al mínimo</h2>
+      <p class="ayuda">Los más cerca de agotarse; la marca es el mínimo</p>
+      <ul class="cobertura">
+        {% for f in cobertura %}
+        <li{% if f.bajo %} class="bajo"{% endif %}>
+          <div class="ranking-texto"><span class="recorte">{{ f.stock.producto.nombre }} <span class="cod">{{ f.stock.almacen.nombre }}</span></span>
+            <span><span class="precio">{{ f.stock.cantidad|floatformat:"-2" }}</span> <span class="cod">/ {{ f.stock.stock_minimo|floatformat:"-2" }} {{ f.stock.producto.unidad_base }}</span></span></div>
+          <div class="riel" title="Stock {{ f.stock.cantidad|floatformat:'-2' }} · mínimo {{ f.stock.stock_minimo|floatformat:'-2' }} · máximo {{ f.stock.stock_maximo|floatformat:'-2' }}">
+            <i style="width:{{ f.ancho }}%"></i><b style="left:{{ f.minimo }}%"></b>
+          </div>
+        </li>
+        {% empty %}<li class="vacio">Ningún producto tiene stock mínimo configurado.</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <div class="fila-dash a-3-2">
+    <section class="panel">
+      <div class="grafico-cabecera">
+        <div>
+          <h2>Ventas por hora</h2>
+          <p class="ayuda">{% if horas.pico %}La hora de más venta es de {{ horas.pico.hora }}:00 a {{ horas.pico.hora|add:1 }}:00, con S/ {{ horas.pico.total|floatformat:2|intcomma }} en {{ horas.pico.n }} ventas{% else %}Sin ventas en el periodo{% endif %}</p>
+        </div>
+      </div>
+      <div class="horas" role="img" aria-label="Venta acumulada por hora del día">
+        {% for h in horas.barras %}
+        <div class="hora{% if h.pico %} pico{% endif %}" title="{{ h.hora }}:00 · S/ {{ h.total|floatformat:2 }} · {{ h.n }} ventas">
+          <div class="hora-barra"><i style="height:{{ h.alto }}%"></i></div>
+          <span>{{ h.hora }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Venta por almacén</h2>
+      <p class="ayuda">Todos los almacenes en el mismo periodo</p>
+      <ol class="ranking">
+        {% for a in por_almacen %}
+        <li>
+          <div class="ranking-texto"><span>{{ a.almacen }}</span><span class="precio">S/ {{ a.total|floatformat:2|intcomma }}</span></div>
+          <div class="ranking-barra gruesa"><i style="width:{{ a.ancho }}%"><b style="width:{{ a.ancho_margen|default:0 }}%"></b></i></div>
+          <span class="cod">{{ a.parte }} % de la venta · {{ a.n }} ventas · margen S/ {{ a.margen|floatformat:2|intcomma }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      <ul class="leyenda separada">
+        <li><i class="muestra venta"></i>Venta con IGV</li>
+        <li><i class="muestra margen"></i>Margen bruto</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="fila-dash a-2-3">
+    <section class="panel">
+      <h2>Margen por categoría</h2>
+      <ol class="ranking">
+        {% for c in categorias %}
+        <li>
+          <div class="ranking-texto"><span>{{ c.categoria }} <span class="cod">{{ c.margen_pct }} %</span></span><span class="precio">S/ {{ c.margen|floatformat:2|intcomma }}</span></div>
+          <div class="ranking-barra"><i style="width:{{ c.ancho }}%"></i></div>
+        </li>
+        {% empty %}<li class="vacio">Sin ventas en el periodo.</li>{% endfor %}
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2>Los 10 productos que más margen dejan</h2>
+      <ol class="barras-h">
+        {% for p in top_margen %}
+        <li>
+          <span class="barras-h-nombre" title="{{ p.nombre }}">{{ p.nombre }}</span>
+          <div class="barras-h-pista"><i style="width:{{ p.ancho }}%"></i></div>
+          <span class="precio">{{ p.margen|floatformat:2|intcomma }}</span>
+          <span class="cod">{{ p.margen_pct }} %</span>
+        </li>
+        {% empty %}<li class="vacio">Sin ventas en el periodo.</li>{% endfor %}
+      </ol>
+    </section>
+  </div>
+</div>
+
+{# ---------------- Tablas ---------------- #}
+<div id="vista-tablas" role="tabpanel" aria-labelledby="tab-tablas" class="vista">
+  <section class="panel">
+    <h2>Bajo el mínimo</h2>
+    <table>
+      <thead><tr><th>Producto</th><th>Almacén</th><th class="num">Stock</th><th class="num">Mínimo</th><th class="num">Máximo</th><th>Orden de compra</th></tr></thead>
+      <tbody>
+      {% for c in criticos %}
+        <tr><td><strong>{{ c.stock.producto.nombre }}</strong> <span class="cod">{{ c.stock.producto.codigo }}</span></td>
+          <td>{{ c.stock.almacen.nombre }}</td>
+          <td class="num precio critico-num">{{ c.stock.cantidad|floatformat:"-2" }} <span class="cod">{{ c.stock.producto.unidad_base }}</span></td>
+          <td class="num">{{ c.stock.stock_minimo|floatformat:"-2" }}</td><td class="num">{{ c.stock.stock_maximo|floatformat:"-2" }}</td>
+          <td>{% if c.alerta and c.alerta.estado == "PENDIENTE" %}
+                <form method="post" action="{% url 'generar_oc' c.alerta.id %}">{% csrf_token %}<button class="boton aviso chico">Generar OC</button></form>
+              {% elif c.alerta.orden_compra_id %}<a href="{% url 'compra' c.alerta.orden_compra_id %}">Ver orden</a>
+              {% else %}<span class="cod">Sin alerta abierta</span>{% endif %}</td></tr>
+      {% empty %}<tr><td class="vacio" colspan="6">Todo el stock está sobre su mínimo. Aquí aparecerá cada producto que llegue a su mínimo tras una venta.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <div class="fila-dash a-3-2">
+    <section class="panel">
+      <h2>Top 10 por rotación</h2>
+      <table>
+        <thead><tr><th>Producto</th><th class="num">Vendidas</th><th class="num">Stock prom.</th><th class="num">Rotación</th></tr></thead>
+        <tbody>
+        {% for f in rotacion %}
+          <tr><td>{{ f.nombre }}</td><td class="num">{{ f.unidades|floatformat:"-2"|intcomma }} <span class="cod">{{ f.unidad }}</span></td>
+              <td class="num">{{ f.stock_promedio|floatformat:"-1"|intcomma }}</td><td class="num precio">{{ f.rotacion|default:"—" }}</td></tr>
+        {% empty %}<tr><td class="vacio" colspan="4">Sin ventas en el periodo.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section class="panel">
+      <h2>Margen por categoría</h2>
+      <table>
+        <thead><tr><th>Categoría</th><th class="num">Venta sin IGV</th><th class="num">Margen</th><th class="num">%</th></tr></thead>
+        <tbody>
+        {% for c in categorias %}
+          <tr><td>{{ c.categoria }}</td><td class="num">{{ c.valor|floatformat:2|intcomma }}</td>
+              <td class="num precio">{{ c.margen|floatformat:2|intcomma }}</td><td class="num">{{ c.margen_pct }}</td></tr>
+        {% empty %}<tr><td class="vacio" colspan="4">Sin ventas en el periodo.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Margen por producto</h2>
+    <table>
+      <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th class="num">Unidades</th><th class="num">Venta sin IGV</th><th class="num">Margen</th><th class="num">%</th></tr></thead>
+      <tbody>
+      {% for p in productos %}
+        <tr><td class="cod">{{ p.codigo }}</td><td>{{ p.nombre }}</td><td>{{ p.categoria }}</td><td class="num">{{ p.unidades|floatformat:"-2"|intcomma }}</td>
+            <td class="num">{{ p.valor|floatformat:2|intcomma }}</td><td class="num precio">{{ p.margen|floatformat:2|intcomma }}</td><td class="num">{{ p.margen_pct }}</td></tr>
+      {% empty %}<tr><td class="vacio" colspan="7">Sin ventas en el periodo.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Pestañas Gráficos / Tablas: la elegida queda en la URL (#tablas) y sobrevive a "Aplicar".
+(() => {
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const form = document.getElementById("filtros");
+  function elegir(tab, foco) {
+    for (const t of tabs) {
+      const activa = t === tab;
+      t.setAttribute("aria-selected", activa);
+      t.tabIndex = activa ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !activa;
+    }
+    const nombre = tab.id.replace("tab-", "");
+    history.replaceState(null, "", nombre === "graficos" ? location.pathname + location.search : "#" + nombre);
+    form.action = nombre === "graficos" ? "" : "#" + nombre;
+    if (foco) tab.focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => elegir(t));
+    t.addEventListener("keydown", (e) => {
+      const paso = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (paso) elegir(tabs[(i + paso + tabs.length) % tabs.length], true);
+    });
+  });
+  document.querySelectorAll("[data-ir]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault(); elegir(document.getElementById(a.dataset.ir)); scrollTo({ top: 0 });
+  }));
+  elegir(location.hash === "#tablas" ? tabs[1] : tabs[0]);
+})();
+</script>
+{% endblock %}

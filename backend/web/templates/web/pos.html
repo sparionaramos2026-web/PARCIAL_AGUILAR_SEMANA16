@@ -1,0 +1,89 @@
+{% extends "web/base.html" %}
+{% load static %}
+{% block titulo %}Punto de venta{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Punto de venta</h1>
+    <p class="ayuda">Escriba código o nombre, <kbd>↑</kbd> <kbd>↓</kbd> para elegir, <kbd>Enter</kbd> para agregar y <kbd>F2</kbd> para cobrar.</p>
+  </div>
+  <div style="min-width:220px">
+    <label for="almacen">Vender desde</label>
+    <select id="almacen">
+      {% for a in almacenes %}<option value="{{ a.id }}"{% if a.id == almacen_defecto %} selected{% endif %}>{{ a.nombre }}</option>{% endfor %}
+    </select>
+  </div>
+</div>
+
+<div class="avisos" id="avisos" aria-live="polite"></div>
+
+<div class="pos">
+  <section>
+    <div class="buscador">
+      <label for="buscar" class="sr">Buscar producto</label>
+      <input id="buscar" type="search" placeholder="Clavo, cemento, CEM-001…" autocomplete="off" autofocus
+             role="combobox" aria-controls="resultados" aria-expanded="false">
+      <ul class="resultados" id="resultados" role="listbox" hidden></ul>
+    </div>
+
+    <div class="producto-elegido panel" id="elegido" hidden>
+      <h2 id="el-nombre"></h2>
+      <div class="cod" id="el-codigo"></div>
+      <div class="presentaciones" id="el-presentaciones" role="group" aria-label="Presentación"></div>
+      <div class="etiquetas" id="el-stock"></div>
+      <div class="agregar">
+        <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" min="1" step="1" value="1"></div>
+        <button class="boton" id="btn-agregar">Agregar <kbd>Enter</kbd></button>
+      </div>
+      <div class="aviso-stock" id="aviso-stock"></div>
+    </div>
+    <p class="vacio" id="sin-producto">Busque un producto para ver su precio y el stock de cada almacén.</p>
+  </section>
+
+  <aside class="panel ticket">
+    <h2>Venta actual</h2>
+    <table>
+      <tbody id="carrito"><tr><td class="vacio" colspan="4">Sin productos.</td></tr></tbody>
+    </table>
+    <div class="totales">
+      <span>Op. gravada</span><span class="num" id="t-gravada">0.00</span>
+      <span>IGV 18 %</span><span class="num" id="t-igv">0.00</span>
+      <span>Total S/</span><span class="num total" id="t-total">0.00</span>
+    </div>
+
+    <div class="tipo-comp" role="radiogroup" aria-label="Comprobante">
+      <label><input type="radio" name="tipo" value="03" checked> Boleta</label>
+      <label><input type="radio" name="tipo" value="01"> Factura</label>
+    </div>
+    <label for="doc" id="doc-label">DNI del cliente (vacío = clientes varios)</label>
+    <div class="cliente-fila">
+      <input id="doc" inputmode="numeric" maxlength="11" autocomplete="off">
+      <button class="boton secundario" id="btn-doc" type="button">Buscar</button>
+    </div>
+    <input id="nombre" placeholder="Nombre o razón social" style="margin-top:8px" hidden>
+    <p class="cliente-nombre" id="cliente-info"></p>
+    <button class="boton cobrar" id="btn-cobrar" disabled>Cobrar <kbd>F2</kbd></button>
+  </aside>
+</div>
+
+<dialog id="modal">
+  <div class="comprobante">
+    <div>
+      <div class="ayuda" id="m-tipo"></div>
+      <div class="codigo" id="m-codigo"></div>
+      <p><span class="estado" id="m-estado"></span></p>
+      <p id="m-desc" class="ayuda"></p>
+      <p id="m-obs" class="observacion" hidden></p>
+      <p class="precio" id="m-total"></p>
+      <p id="m-letras" class="ayuda"></p>
+      <div class="acciones" id="m-enlaces"></div>
+    </div>
+    <img id="m-qr" class="qr" alt="Código QR del comprobante" hidden>
+  </div>
+  <form method="dialog" style="margin-top:20px"><button class="boton">Nueva venta</button></form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+{{ ve_compras|json_script:"ve-compras" }}
+<script src="{% static 'web/pos.js' %}"></script>
+{% endblock %}
