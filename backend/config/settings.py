@@ -20,6 +20,14 @@ DEBUG = env.bool("APP_DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "0.0.0.0", "web"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=["http://localhost:8000", "http://127.0.0.1:8000"])
 
+# Render publica el servicio en https://<nombre>.onrender.com y entrega HTTPS a través de su proxy.
+RENDER_HOST = env("RENDER_EXTERNAL_HOSTNAME", default="")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -84,6 +92,9 @@ DATABASES = {
         'PORT': env("DB_PORT", default="5432"),
     }
 }
+# En Render la base llega como una sola URL (postgresql://usuario:clave@host:5432/base).
+if env("DATABASE_URL", default=""):
+    DATABASES["default"] = {**env.db("DATABASE_URL"), "CONN_MAX_AGE": 60}
 
 AUTH_USER_MODEL = 'usuarios.Usuario'
 

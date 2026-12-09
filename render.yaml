@@ -1,0 +1,63 @@
+# Blueprint de Render: crea la base PostgreSQL y el servicio web desde este repositorio.
+# Render → New → Blueprint → elegir el repositorio. Los valores con sync: false se piden al crear.
+databases:
+  - name: ferreteria-db
+    plan: free
+    region: virginia
+    databaseName: ferreteria
+    user: ferreteria
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: ferreteria
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ferreteria-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: CARGAR_DEMO
+        value: "1"
+      - key: SCHEDULER_EN_WEB
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: FACTURACION_PROVEEDOR
+        value: nubefact
+      # Datos de la empresa y credenciales: se copian del .env al crear el Blueprint.
+      - key: COMPROBANTES_RUC
+        sync: false
+      - key: COMPROBANTES_RAZON_SOCIAL
+        sync: false
+      - key: COMPROBANTES_NOMBRE_COMERCIAL
+        sync: false
+      - key: COMPROBANTES_DIRECCION
+        sync: false
+      - key: COMPROBANTES_DEPARTAMENTO
+        sync: false
+      - key: COMPROBANTES_PROVINCIA
+        sync: false
+      - key: COMPROBANTES_DISTRITO
+        sync: false
+      - key: SERIE_FACTURA
+        sync: false
+      - key: SERIE_BOLETA
+        sync: false
+      - key: SERIE_FACTURA_ULTIMO
+        sync: false
+      - key: SERIE_BOLETA_ULTIMO
+        sync: false
+      - key: NUBEFACT_RUTA
+        sync: false
+      - key: NUBEFACT_TOKEN
+        sync: false
+      - key: FACTILIZA_TOKEN
+        sync: false

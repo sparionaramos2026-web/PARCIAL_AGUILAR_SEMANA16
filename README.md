@@ -28,6 +28,20 @@ Abrir http://localhost:8000.
 
 Si algo falla durante la demo: `docker compose exec web python manage.py resetear_demo`.
 
+## Despliegue en Render
+
+El archivo [`render.yaml`](render.yaml) crea la base PostgreSQL y el servicio web (Docker) en un solo paso.
+
+1. Subir el repositorio a GitHub.
+2. En https://dashboard.render.com: **New → Blueprint**, conectar GitHub y elegir este repositorio.
+3. Render pide los valores marcados `sync: false`: copiarlos del `.env` (datos de la empresa, series, `NUBEFACT_RUTA`, `NUBEFACT_TOKEN`, `FACTILIZA_TOKEN`).
+4. **Deploy Blueprint**. El primer arranque migra la base y carga los datos de demo (`CARGAR_DEMO=1`); la URL queda como `https://ferreteria.onrender.com` o similar.
+5. Entrar a `/admin/` y **cambiar las contraseñas** de `admin`, `cajero` y `almacenero`: las de la demo son públicas.
+
+En Render, `settings.py` toma la base de `DATABASE_URL`, acepta el dominio de `RENDER_EXTERNAL_HOSTNAME` (con HTTPS y cookies seguras) y gunicorn escucha en `PORT`. El reenvío de pendientes corre dentro del mismo contenedor (`SCHEDULER_EN_WEB=1`), porque el plan gratis no tiene procesos en segundo plano.
+
+Límites del plan gratis: el servicio se duerme tras 15 minutos sin visitas (la primera carga tarda cerca de un minuto) y la base gratuita vence a los 30 días.
+
 ## Servicios
 
 | Servicio | Qué hace |
